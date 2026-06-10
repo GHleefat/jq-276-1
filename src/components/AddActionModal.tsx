@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
+import { createPortal } from "react-dom";
 import { X, Plus } from "lucide-react";
 import { useDeviceStore } from "../stores/deviceStore";
 import { useSceneStore } from "../stores/sceneStore";
@@ -24,10 +25,38 @@ export function AddActionModal({
   const { devices } = useDeviceStore();
   const { activeSceneId, addAction } = useSceneStore();
 
-  const [deviceId, setDeviceId] = useState(devices[0]?.id ?? "");
+  const [deviceId, setDeviceId] = useState("");
   const [timeStr, setTimeStr] = useState(minutesToTimeString(defaultTime));
   const [actionType, setActionType] = useState<ActionType>("power");
   const [targetValue, setTargetValue] = useState(1);
+  const [mounted, setMounted] = useState(false);
+
+  useEffect(() => {
+    setMounted(true);
+    return () => setMounted(false);
+  }, []);
+
+  useEffect(() => {
+    if (isOpen) {
+      setTimeStr(minutesToTimeString(defaultTime));
+      if (devices.length > 0) {
+        const firstDevice = devices[0];
+        setDeviceId(firstDevice.id);
+        const actions = DEVICE_AVAILABLE_ACTIONS[firstDevice.type];
+        const firstAction = actions[0] as ActionType;
+        setActionType(firstAction);
+        if (firstAction === "power") {
+          setTargetValue(1);
+        } else if (firstAction === "temperature") {
+          setTargetValue(26);
+        } else {
+          setTargetValue(50);
+        }
+      } else {
+        setDeviceId("");
+      }
+    }
+  }, [isOpen, defaultTime, devices]);
 
   const selectedDevice = devices.find((d) => d.id === deviceId);
   const availableActions = selectedDevice
@@ -58,16 +87,16 @@ export function AddActionModal({
     onClose();
   };
 
-  if (!isOpen) return null;
+  if (!isOpen || !mounted || typeof document === "undefined") return null;
 
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center">
+  return createPortal(
+    <div className="fixed inset-0 z-[9999] flex items-center justify-center">
       <div
         className="absolute inset-0 bg-black/60 backdrop-blur-sm"
         onClick={onClose}
       />
 
-      <div className="relative glass-panel rounded-2xl w-full max-w-md border border-slate-600/50 shadow-2xl overflow-hidden">
+      <div className="relative glass-panel rounded-2xl w-full max-w-md border border-slate-600/50 shadow-2xl overflow-hidden z-[10000]">
         <div className="flex items-center justify-between p-4 border-b border-slate-700/50">
           <div className="flex items-center gap-2">
             <div className="w-8 h-8 rounded-lg bg-brand-400/20 flex items-center justify-center">
@@ -216,6 +245,7 @@ export function AddActionModal({
           </button>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }

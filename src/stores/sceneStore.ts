@@ -6,6 +6,7 @@ import { generateId } from "../utils/time";
 interface SceneStore {
   scenes: Scene[];
   activeSceneId: string | null;
+  activeSceneActions: Action[];
   addScene: (name: string) => void;
   removeScene: (id: string) => void;
   renameScene: (id: string, name: string) => void;
@@ -19,8 +20,6 @@ interface SceneStore {
   ) => void;
   removeAction: (actionId: string) => void;
   updateAction: (actionId: string, updates: Partial<Action>) => void;
-  getActiveScene: () => Scene | undefined;
-  getSortedActions: (sceneId: string) => Action[];
 }
 
 const defaultScenes: Scene[] = [
@@ -36,11 +35,24 @@ const defaultScenes: Scene[] = [
   },
 ];
 
+const computeActiveSceneActions = (
+  scenes: Scene[],
+  activeSceneId: string | null,
+): Action[] => {
+  const scene = scenes.find((s) => s.id === activeSceneId);
+  if (!scene) return [];
+  return [...scene.actions].sort((a, b) => a.timeMinutes - b.timeMinutes);
+};
+
 export const useSceneStore = create<SceneStore>()(
   persist(
     (set, get) => ({
       scenes: defaultScenes,
       activeSceneId: "default-wakeup",
+      activeSceneActions: computeActiveSceneActions(
+        defaultScenes,
+        "default-wakeup",
+      ),
 
       addScene: (name) => {
         const newScene: Scene = {
@@ -48,20 +60,35 @@ export const useSceneStore = create<SceneStore>()(
           name,
           actions: [],
         };
-        set((state) => ({
-          scenes: [...state.scenes, newScene],
-          activeSceneId: newScene.id,
-        }));
+        set((state) => {
+          const newScenes = [...state.scenes, newScene];
+          return {
+            scenes: newScenes,
+            activeSceneId: newScene.id,
+            activeSceneActions: computeActiveSceneActions(
+              newScenes,
+              newScene.id,
+            ),
+          };
+        });
       },
 
       removeScene: (id) => {
-        set((state) => ({
-          scenes: state.scenes.filter((s) => s.id !== id),
-          activeSceneId:
+        set((state) => {
+          const newScenes = state.scenes.filter((s) => s.id !== id);
+          const newActiveId =
             state.activeSceneId === id
-              ? (state.scenes[0]?.id ?? null)
-              : state.activeSceneId,
-        }));
+              ? (newScenes[0]?.id ?? null)
+              : state.activeSceneId;
+          return {
+            scenes: newScenes,
+            activeSceneId: newActiveId,
+            activeSceneActions: computeActiveSceneActions(
+              newScenes,
+              newActiveId,
+            ),
+          };
+        });
       },
 
       renameScene: (id, name) => {
@@ -71,7 +98,10 @@ export const useSceneStore = create<SceneStore>()(
       },
 
       setActiveScene: (id) => {
-        set({ activeSceneId: id });
+        set((state) => ({
+          activeSceneId: id,
+          activeSceneActions: computeActiveSceneActions(state.scenes, id),
+        }));
       },
 
       addAction: (sceneId, deviceId, timeMinutes, actionType, targetValue) => {
@@ -83,42 +113,52 @@ export const useSceneStore = create<SceneStore>()(
           actionType,
           targetValue,
         };
-        set((state) => ({
-          scenes: state.scenes.map((s) =>
+        set((state) => {
+          const newScenes = state.scenes.map((s) =>
             s.id === sceneId ? { ...s, actions: [...s.actions, newAction] } : s,
-          ),
-        }));
+          );
+          return {
+            scenes: newScenes,
+            activeSceneActions:
+              state.activeSceneId === sceneId
+                ? computeActiveSceneActions(newScenes, state.activeSceneId)
+                : state.activeSceneActions,
+          };
+        });
       },
 
       removeAction: (actionId) => {
-        set((state) => ({
-          scenes: state.scenes.map((s) => ({
+        set((state) => {
+          const newScenes = state.scenes.map((s) => ({
             ...s,
             actions: s.actions.filter((a) => a.id !== actionId),
-          })),
-        }));
+          }));
+          return {
+            scenes: newScenes,
+            activeSceneActions: computeActiveSceneActions(
+              newScenes,
+              state.activeSceneId,
+            ),
+          };
+        });
       },
 
       updateAction: (actionId, updates) => {
-        set((state) => ({
-          scenes: state.scenes.map((s) => ({
+        set((state) => {
+          const newScenes = state.scenes.map((s) => ({
             ...s,
             actions: s.actions.map((a) =>
               a.id === actionId ? { ...a, ...updates } : a,
             ),
-          })),
-        }));
-      },
-
-      getActiveScene: () => {
-        const state = get();
-        return state.scenes.find((s) => s.id === state.activeSceneId);
-      },
-
-      getSortedActions: (sceneId) => {
-        const scene = get().scenes.find((s) => s.id === sceneId);
-        if (!scene) return [];
-        return [...scene.actions].sort((a, b) => a.timeMinutes - b.timeMinutes);
+          }));
+          return {
+            scenes: newScenes,
+            activeSceneActions: computeActiveSceneActions(
+              newScenes,
+              state.activeSceneId,
+            ),
+          };
+        });
       },
     }),
     {

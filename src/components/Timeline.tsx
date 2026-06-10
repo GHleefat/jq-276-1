@@ -10,11 +10,11 @@ export function Timeline() {
   const {
     scenes,
     activeSceneId,
+    activeSceneActions,
     setActiveScene,
     addScene,
     renameScene,
     removeScene,
-    getSortedActions,
   } = useSceneStore();
   const currentTime = usePlaybackStore((s) => s.currentTime);
   const setCurrentTime = usePlaybackStore((s) => s.setCurrentTime);
@@ -25,7 +25,7 @@ export function Timeline() {
   const [menuOpenFor, setMenuOpenFor] = useState<string | null>(null);
 
   const activeScene = scenes.find((s) => s.id === activeSceneId);
-  const sortedActions = activeScene ? getSortedActions(activeScene.id) : [];
+  const sortedActions = activeSceneActions;
 
   const timeTicks = [];
   for (let h = 0; h <= 24; h += 2) {

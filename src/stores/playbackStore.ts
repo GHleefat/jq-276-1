@@ -45,7 +45,8 @@ export const usePlaybackStore = create<PlaybackStore>((set, get) => ({
       reachedEnd = true;
     }
 
-    const activeScene = useSceneStore.getState().getActiveScene();
+    const { scenes, activeSceneId } = useSceneStore.getState();
+    const activeScene = scenes.find((s) => s.id === activeSceneId);
     if (activeScene) {
       const sortedActions = [...activeScene.actions].sort(
         (a, b) => a.timeMinutes - b.timeMinutes,
